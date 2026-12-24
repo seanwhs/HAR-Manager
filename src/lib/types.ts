@@ -10,3 +10,4 @@ export type Req =
   | { type: 'load'; source: File | string }
   | { type: 'detail'; i: number; redacted: boolean }
   | { type: 'export'; slim: boolean }
+  | { type: 'report'; kind: import('./reports').Kind }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { Home, Learn } from './Home'
+import { Reports } from './Reports'
+import type { Report } from './lib/reports'
 import type { Entry, Req, Summary } from './lib/types'
 
 const worker = new Worker(new URL('./workers/har.worker.ts', import.meta.url), { type: 'module' })
@@ -34,7 +36,13 @@ export function App() {
   const shown = rows.filter(r => r.url.toLowerCase().includes(filter.toLowerCase()) && (!only || (only === 'flagged' ? r.flags.length > 0 : r.flags.includes(only))))
   const [hash, setHash] = useState(location.hash)
   useEffect(() => { const on = () => { setHash(location.hash); scrollTo(0, 0) }; addEventListener('hashchange', on); return () => removeEventListener('hashchange', on) }, [])
-  const page = hash.startsWith('#/learn') ? 'learn' : hash === '#/inspect' && rows.length ? 'inspect' : 'home'
+  const page = hash.startsWith('#/learn') ? 'learn' : hash === '#/reports' && rows.length ? 'reports' : hash === '#/inspect' && rows.length ? 'inspect' : 'home'
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'dark')
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    document.documentElement.dataset.theme = next; setTheme(next)
+    try { localStorage.setItem('theme', next) } catch { /* storage blocked */ }
+  }
   const virt = useVirtualizer({ count: shown.length, getScrollElement: () => scroll.current, estimateSize: () => 32, overscan: 15 })
 
   const load = async (source: File | string) => {
@@ -73,8 +81,10 @@ export function App() {
   return (
     <main className={`p-4 flex flex-col gap-3 ${page === 'inspect' ? 'h-screen' : 'min-h-screen'}`} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) load(f) }}>
       <header className="flex flex-wrap gap-3 items-center border-b border-slate-800 pb-3">
-        <a href="#/" className="mr-auto flex items-center gap-2 font-display text-xl font-extrabold"><span aria-hidden className="w-7 h-7 rounded-md bg-amber-300 flex flex-col justify-center gap-1 px-1.5"><i className="h-1 bg-slate-950 w-full" /><i className="h-1 bg-slate-950 w-2/3" /></span>HAR Tool</a>
-        <a href="#/learn/1" className="hover:text-amber-300">Tutorial</a>
+        <a href="#/" className="mr-auto flex items-center gap-2 font-display text-xl font-extrabold"><span aria-hidden className="w-7 h-7 rounded-md bg-amber-300 flex flex-col justify-center gap-1 px-1.5"><i className="h-1 bg-[#101426] w-full" /><i className="h-1 bg-[#101426] w-2/3" /></span>HAR Tool</a>
+        <a href="#/learn/1" className="hover:text-(--warn)">Tutorial</a>
+        {rows.length > 0 && <a href="#/reports" className="btn">Reports</a>}
+        <button onClick={toggleTheme}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button>
         {rows.length > 0 && page !== 'inspect' && <a href="#/inspect" className="btn">Back to your requests</a>}
         {page === 'inspect' && (<>
           <label><input type="checkbox" checked={slim} onChange={e => setSlim(e.target.checked)} /> Strip static and large bodies</label>
@@ -82,7 +92,7 @@ export function App() {
         </>)}
       </header>
       {msg && <p role="status">{msg}</p>}
-      {page === 'learn' ? <Learn n={Number(hash.split('/')[2])} /> : page === 'home' ? <Home load={load} demo={() => load(sample)} /> : (<>
+      {page === 'reports' ? <Reports key={rows.length} get={kind => call<Report>({ type: 'report', kind })} /> : page === 'learn' ? <Learn n={Number(hash.split('/')[2])} /> : page === 'home' ? <Home load={load} demo={() => load(sample)} /> : (<>
         <div className="flex gap-2">
           <input ref={search} type="search" aria-label="Filter by URL" placeholder="Filter by URL ( / )" className="flex-1" value={filter} onChange={e => setFilter(e.target.value)} />
           <select aria-label="Show" value={only} onChange={e => setOnly(e.target.value)}>
@@ -99,7 +109,7 @@ export function App() {
                   <span className={`w-8 ${r.flags.includes('failed') ? 'text-rose-400' : 'text-emerald-400'}`}>{r.status}</span>
                   <span className="w-14">{r.method}</span>
                   <button className="flex-1 min-w-0 truncate text-left !border-0 !p-0">{r.url}</button>
-                  <span className="text-amber-300 truncate">{r.flags.join(', ')}</span>
+                  <span className="text-(--warn) truncate">{r.flags.join(', ')}</span>
                   <span className="w-20 text-right">{(r.size / 1024).toFixed(1)} KB</span>
                   <span className="w-20 text-right">{Math.round(r.time)} ms</span>
                 </div>) })}

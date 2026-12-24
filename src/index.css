@@ -9,5 +9,11 @@ body { @apply bg-slate-950 text-slate-200 text-sm font-sans; }
 h1, h2, h3 { @apply font-display; }
 button, .btn { @apply border border-slate-700 rounded-md px-3 py-1.5 cursor-pointer hover:bg-slate-800; }
 button:disabled { @apply opacity-40 cursor-default; }
-.primary { @apply bg-amber-300 border-amber-300 text-slate-950 font-semibold hover:bg-amber-200; }
+.primary { @apply bg-amber-300 border-amber-300 text-[#101426] font-semibold hover:bg-amber-200; }
 input[type=search], textarea, select { @apply bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5; }
+:root { color-scheme: dark; --warn: #fcd34d; }
+:root[data-theme="light"] {
+  color-scheme: light; --warn: #92400e;
+  --color-slate-950: #f7f8fc; --color-slate-900: #e9ecf6; --color-slate-800: #d3d8ea; --color-slate-700: #a9b1cf; --color-slate-200: #171c33;
+  --color-sky-900: #c7e2ff; --color-emerald-400: #047857; --color-rose-400: #be123c;
+}

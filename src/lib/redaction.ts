@@ -16,28 +16,35 @@ const PATTERNS = [
 ]
 const luhn = (s: string) => [...s.replace(/\D/g, '')].reverse().reduce((t, c, i) => { const n = +c * (i % 2 ? 2 : 1); return t + (n > 9 ? n - 9 : n) }, 0) % 10 === 0
 
-export interface Audit { count: number }
+export interface Audit { count: number; found?: Map<string, number> }
 
 /** Returns a redacted copy of any HAR fragment. */
 export function redact<T>(input: T, audit: Audit = { count: 0 }): T {
-  const hit = () => (audit.count++, MASK)
-  const text = (s: string): string => {
-    if (/^\s*[[{]/.test(s)) { try { return JSON.stringify(walk(JSON.parse(s))) } catch { /* not JSON */ } }
-    let out = s.replace(paramRe, (_m, p: string) => p + hit())
-    for (const re of PATTERNS) out = out.replace(re, hit)
-    return out.replace(/\b(?:\d[ -]?){12,18}\d\b/g, m => (luhn(m) ? hit() : m))
+  const hit = (rule: string, path: string) => {
+    audit.count++
+    if (audit.found) {
+      const key = `${PATTERNS.reduce((p, re) => p.replace(re, MASK), path)}\n${rule}`
+      audit.found.set(key, (audit.found.get(key) ?? 0) + 1)
+    }
+    return MASK
   }
-  const walk = (v: unknown, parent = ''): unknown => {
-    if (typeof v === 'string') return text(v)
-    if (Array.isArray(v)) return v.map(x => walk(x, parent))
+  const text = (s: string, path: string): string => {
+    if (/^\s*[[{]/.test(s)) { try { return JSON.stringify(walk(JSON.parse(s), '', path)) } catch { /* not JSON */ } }
+    let out = s.replace(paramRe, (_m, p: string) => p + hit('URL or form parameter', path))
+    PATTERNS.forEach((re, i) => { out = out.replace(re, () => hit(['JWT', 'Bearer token', 'AWS key', 'Service token', 'Private key', 'Email'][i], path)) })
+    return out.replace(/\b(?:\d[ -]?){12,18}\d\b/g, m => (luhn(m) ? hit('Card number', path) : m))
+  }
+  const walk = (v: unknown, parent = '', path = ''): unknown => {
+    if (typeof v === 'string') return text(v, path)
+    if (Array.isArray(v)) return v.map(x => walk(x, parent, `${path}[]`))
     if (!v || typeof v !== 'object') return v
     const o = v as Record<string, unknown>
     const out: Record<string, unknown> = {}
-    for (const [k, x] of Object.entries(o)) out[k] = bodyKeys.has(norm(k)) && x !== null && x !== '' ? hit() : walk(x, k)
-    if (typeof o.value === 'string' && (parent === 'cookies' || (typeof o.name === 'string' && sensitiveNames.has(norm(o.name))))) out.value = hit()
+    for (const [k, x] of Object.entries(o)) out[k] = bodyKeys.has(norm(k)) && x !== null && x !== '' ? hit('Sensitive field', `${path}.${k}`) : walk(x, k, `${path}.${k}`)
+    if (typeof o.value === 'string' && (parent === 'cookies' || (typeof o.name === 'string' && sensitiveNames.has(norm(o.name))))) out.value = hit(parent === 'cookies' ? 'Cookie' : `Sensitive name: ${norm(String(o.name))}`, path)
     // Encoded and multipart bodies cannot be scanned reliably, so they are removed.
-    if (o.encoding === 'base64') { out.text = hit(); delete out.encoding }
-    if (/multipart/i.test(String(o.mimeType ?? ''))) { if (o.text) out.text = hit(); delete out.params }
+    if (o.encoding === 'base64') { out.text = hit('Encoded body removed', path); delete out.encoding }
+    if (/multipart/i.test(String(o.mimeType ?? ''))) { if (o.text) out.text = hit('Multipart body removed', path); delete out.params }
     return out
   }
   return walk(input) as T

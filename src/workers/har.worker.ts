@@ -1,3 +1,4 @@
+import { buildReport } from '../lib/reports'
 import { redact } from '../lib/redaction'
 import type { Entry, Req, Summary } from '../lib/types'
 let har: { log: { entries: Entry[] } } | null = null
@@ -30,6 +31,11 @@ async function handle(m: Req) {
   }
   if (!har) throw new Error('Load a HAR file first.')
   if (m.type === 'detail') { const e = har.log.entries[m.i]; return m.redacted ? redact(e) : e }
+  if (m.type === 'report') {
+    // Build from original data for accurate findings, then redact the finished report.
+    const report = buildReport(m.kind, har, har.log.entries.map(summarize))
+    return { ...report, sections: report.sections.map(s => ({ ...s, rows: s.rows.map(row => row.map(c => typeof c === 'string' && m.kind !== 'security' ? redact(c) : c)) })) }
+  }
   const audit = { count: 0 }
   const out = redact(har, audit)
   if (m.slim) for (const e of out.log.entries) {

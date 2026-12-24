@@ -51,7 +51,7 @@ export function Learn({ n }: { n: number }) {
     <div className="w-full max-w-5xl mx-auto py-8 grid md:grid-cols-[16rem_1fr] gap-10">
       <nav aria-label="Tutorial parts" className="flex flex-col gap-1">
         {lessons.map((x, i) => <a key={x.title} href={`#/learn/${i + 1}`} aria-current={i === at ? 'page' : undefined}
-          className={`rounded-md px-3 py-2 ${i === at ? 'bg-amber-300 text-slate-950 font-semibold' : 'hover:bg-slate-900'}`}>{i + 1}. {x.title}</a>)}
+          className={`rounded-md px-3 py-2 ${i === at ? 'bg-amber-300 text-[#101426] font-semibold' : 'hover:bg-slate-900'}`}>{i + 1}. {x.title}</a>)}
       </nav>
       <article className="max-w-prose">
         <h1 className="text-4xl font-bold mb-4">{l.title}</h1>
@@ -84,7 +84,7 @@ export function Home({ load, demo }: { load: (s: File | string) => void; demo: (
       <section>
         <h2 className="text-2xl font-bold mb-3">New to HAR files?</h2>
         <ol className="divide-y divide-slate-800">
-          {lessons.map((l, i) => <li key={l.title}><a href={`#/learn/${i + 1}`} className="flex gap-4 py-3 hover:text-amber-300"><span className="w-4">{i + 1}</span><span className="font-semibold w-56">{l.title}</span><span className="flex-1 hidden sm:block">{l.intro}</span></a></li>)}
+          {lessons.map((l, i) => <li key={l.title}><a href={`#/learn/${i + 1}`} className="flex gap-4 py-3 hover:text-(--warn)"><span className="w-4">{i + 1}</span><span className="font-semibold w-56">{l.title}</span><span className="flex-1 hidden sm:block">{l.intro}</span></a></li>)}
         </ol>
       </section>
     </div>
