@@ -7,4 +7,4 @@ Redaction is pattern-based. Secrets in URL paths, unusual field names or free te
 The "Redacted view" toggle affects the inspector and Copy as curl; downloads are always redacted.
 
 Not built yet: shadcn/ui, light mode, custom rules and presets, hash masking, regex/body search, facet filters,
-HAR diffing, reports and CSV, waterfall graphic, further diagnostics, in-app docs.
+HAR diffing, reports and CSV, waterfall graphic, further diagnostics, full in-app docs.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import { Home, Learn } from './Home'
 import type { Entry, Req, Summary } from './lib/types'
 
 const worker = new Worker(new URL('./workers/har.worker.ts', import.meta.url), { type: 'module' })
@@ -31,11 +32,14 @@ export function App() {
   const [msg, setMsg] = useState('')
   const scroll = useRef<HTMLDivElement>(null), search = useRef<HTMLInputElement>(null)
   const shown = rows.filter(r => r.url.toLowerCase().includes(filter.toLowerCase()) && (!only || (only === 'flagged' ? r.flags.length > 0 : r.flags.includes(only))))
+  const [hash, setHash] = useState(location.hash)
+  useEffect(() => { const on = () => { setHash(location.hash); scrollTo(0, 0) }; addEventListener('hashchange', on); return () => removeEventListener('hashchange', on) }, [])
+  const page = hash.startsWith('#/learn') ? 'learn' : hash === '#/inspect' && rows.length ? 'inspect' : 'home'
   const virt = useVirtualizer({ count: shown.length, getScrollElement: () => scroll.current, estimateSize: () => 32, overscan: 15 })
 
   const load = async (source: File | string) => {
-    setMsg('Reading and checking the file…'); setRows([]); setSel(-1)
-    try { setRows(await call<Summary[]>({ type: 'load', source })); setMsg('') } catch (e) { setMsg((e as Error).message) }
+    location.hash = '#/'; setMsg('Reading and checking the file…'); setRows([]); setSel(-1)
+    try { setRows(await call<Summary[]>({ type: 'load', source })); setMsg(''); location.hash = '#/inspect' } catch (e) { setMsg((e as Error).message) }
   }
   useEffect(() => {
     let live = true
@@ -45,6 +49,7 @@ export function App() {
   }, [sel, redacted, rows])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (page !== 'inspect') return
       if (e.key === 'Escape') return setSel(-1)
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       if (e.key === '/') { e.preventDefault(); search.current?.focus() }
@@ -66,21 +71,18 @@ export function App() {
   }
 
   return (
-    <main className="p-4 flex flex-col gap-3 h-screen" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) load(f) }}>
-      <header className="flex flex-wrap gap-2 items-center">
-        <h1 className="text-lg font-semibold mr-auto">HAR Tool</h1>
-        <label className="btn">Open HAR<input type="file" accept=".har,.gz,.json" className="sr-only" onChange={e => { const f = e.target.files?.[0]; if (f) load(f); e.target.value = '' }} /></label>
-        <button onClick={() => load(sample)}>Load demo</button>
-        <label><input type="checkbox" checked={slim} onChange={e => setSlim(e.target.checked)} /> Strip static and large bodies</label>
-        <button disabled={!rows.length} onClick={download}>Download redacted HAR</button>
+    <main className={`p-4 flex flex-col gap-3 ${page === 'inspect' ? 'h-screen' : 'min-h-screen'}`} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) load(f) }}>
+      <header className="flex flex-wrap gap-3 items-center border-b border-slate-800 pb-3">
+        <a href="#/" className="mr-auto flex items-center gap-2 font-display text-xl font-extrabold"><span aria-hidden className="w-7 h-7 rounded-md bg-amber-300 flex flex-col justify-center gap-1 px-1.5"><i className="h-1 bg-slate-950 w-full" /><i className="h-1 bg-slate-950 w-2/3" /></span>HAR Tool</a>
+        <a href="#/learn/1" className="hover:text-amber-300">Tutorial</a>
+        {rows.length > 0 && page !== 'inspect' && <a href="#/inspect" className="btn">Back to your requests</a>}
+        {page === 'inspect' && (<>
+          <label><input type="checkbox" checked={slim} onChange={e => setSlim(e.target.checked)} /> Strip static and large bodies</label>
+          <button className="primary" onClick={download}>Download redacted HAR</button>
+        </>)}
       </header>
       {msg && <p role="status">{msg}</p>}
-      {!rows.length ? (
-        <section className="m-auto w-full max-w-xl flex flex-col gap-2">
-          <p>Drop a .har or .har.gz file here, or paste HAR JSON. Files stay in your browser.</p>
-          <textarea aria-label="Paste HAR JSON" rows={8} onPaste={e => { e.preventDefault(); load(e.clipboardData.getData('text')) }} />
-        </section>
-      ) : (<>
+      {page === 'learn' ? <Learn n={Number(hash.split('/')[2])} /> : page === 'home' ? <Home load={load} demo={() => load(sample)} /> : (<>
         <div className="flex gap-2">
           <input ref={search} type="search" aria-label="Filter by URL" placeholder="Filter by URL ( / )" className="flex-1" value={filter} onChange={e => setFilter(e.target.value)} />
           <select aria-label="Show" value={only} onChange={e => setOnly(e.target.value)}>
