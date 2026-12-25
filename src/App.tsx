@@ -57,9 +57,15 @@ export function App() {
   }
   const virt = useVirtualizer({ count: shown.length, getScrollElement: () => scroll.current, estimateSize: () => 32, overscan: 15, scrollMargin: wf ? HEAD : 0, scrollPaddingStart: wf ? HEAD : 0 })
 
+  const [bad, setBad] = useState(false)
   const load = async (source: File | string) => {
-    location.hash = '#/'; setMsg('Reading and checking the file…'); setRows([]); setSel(-1)
-    try { setRows(await call<Summary[]>({ type: 'load', source })); setMsg(''); location.hash = '#/inspect' } catch (e) { setMsg((e as Error).message) }
+    const label = typeof source === 'string' ? 'the HAR data' : `“${source.name}”`
+    setBad(false); setMsg(`Received ${label}. Reading and checking it…`)
+    try {
+      const next = await call<Summary[]>({ type: 'load', source })
+      setRows(next); setSel(-1); setFilter(''); setOnly('')
+      setMsg(`Loaded ${label}: ${next.length} requests.`); location.hash = '#/inspect'
+    } catch (e) { setBad(true); setMsg(`Could not open ${label}. ${(e as Error).message}`) }
   }
   useEffect(() => {
     let live = true
@@ -84,18 +90,31 @@ export function App() {
   })
   const [dragging, setDragging] = useState(false)
   useEffect(() => {
-    const over = (e: DragEvent) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; setDragging(true) }
+    const over = (e: DragEvent) => { e.preventDefault(); setDragging(true) }
     const leave = (e: DragEvent) => { if (!e.relatedTarget) setDragging(false) }
-    const drop = (e: DragEvent) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer?.files[0]; if (f) load(f); else setMsg('The browser received the drop but no file. Save the HAR to a folder first, then drag it from there, or use Open a HAR file.') }
-    addEventListener('dragover', over); addEventListener('drop', drop); addEventListener('dragleave', leave)
-    return () => { removeEventListener('dragover', over); removeEventListener('drop', drop); removeEventListener('dragleave', leave) }
+    const drop = (e: DragEvent) => {
+      e.preventDefault(); setDragging(false)
+      const f = e.dataTransfer?.files[0]
+      if (f) load(f)
+      else { setBad(true); setMsg('No file was received. Save the HAR file to a folder and drag it from there, or use Open a HAR file.') }
+    }
+    const events = [['dragenter', over], ['dragover', over], ['dragleave', leave], ['drop', drop]] as const
+    events.forEach(([n, h]) => addEventListener(n, h, true))
+    return () => events.forEach(([n, h]) => removeEventListener(n, h, true))
   }, [])
+  // The mouse does not move during a file drag, so movement means the drag ended without a drop.
+  useEffect(() => {
+    if (!dragging) return
+    const stop = () => { setDragging(false); setBad(true); setMsg('The drag ended, but the browser did not deliver a file. Please use Open a HAR file.') }
+    addEventListener('mousemove', stop)
+    return () => removeEventListener('mousemove', stop)
+  }, [dragging])
   const download = async () => {
     const { json, count } = await call<{ json: string; count: number }>({ type: 'export', slim })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = 'sanitized.har'; a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-    setMsg(`Downloaded with ${count} redactions. Review the file before sharing it.`)
+    setBad(false); setMsg(`Downloaded with ${count} redactions. Review the file before sharing it.`)
   }
 
   return (
@@ -112,7 +131,11 @@ export function App() {
           <button className="primary" onClick={download}>Download redacted HAR</button>
         </>)}
       </header>
-      {msg && <p role="status">{msg}</p>}
+      {msg && (
+        <div role="status" className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-max max-w-[92vw] flex items-center gap-3 rounded-lg border-2 bg-slate-900 px-4 py-3 text-base shadow-2xl ${bad ? 'border-rose-400' : 'border-emerald-400'}`}>
+          <span><b>{bad ? '✕ ' : '✓ '}</b>{msg}</span>
+          <button onClick={() => setMsg('')}>Dismiss</button>
+        </div>)}
       {page === 'reports' ? <Reports key={rows.length} get={kind => call<Report>({ type: 'report', kind })} /> : page === 'learn' ? <Learn n={Number(hash.split('/')[2])} /> : page === 'home' ? <Home load={load} demo={() => load(sample)} /> : (<>
         <div className="flex gap-2">
           <input ref={search} type="search" aria-label="Filter by URL" placeholder="Filter by URL ( / )" className="flex-1" value={filter} onChange={e => setFilter(e.target.value)} />

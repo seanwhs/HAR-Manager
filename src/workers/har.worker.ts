@@ -26,10 +26,12 @@ function summarize(e: Entry, i: number): Summary {
 }
 async function handle(m: Req) {
   if (m.type === 'load') {
-    har = null
-    const parsed = JSON.parse(await read(m.source))
-    if (!Array.isArray(parsed?.log?.entries)) throw new Error('Not a HAR file: log.entries is missing.')
+    const text = await read(m.source)
+    let parsed
+    try { parsed = JSON.parse(text) } catch { throw new Error('It is not a HAR file: the content is not valid JSON.') }
+    if (!Array.isArray(parsed?.log?.entries)) throw new Error('It is not a HAR file: log.entries is missing.')
     parsed.log.entries = parsed.log.entries.filter((e: Entry) => e?.request?.url && e?.response)
+    if (!parsed.log.entries.length) throw new Error('This HAR file has no requests in it.')
     har = parsed
     return har!.log.entries.map(summarize)
   }
