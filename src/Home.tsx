@@ -74,7 +74,7 @@ export function Home({ load, demo }: { load: (s: File | string) => void; demo: (
           <h1 className="text-5xl font-extrabold leading-tight">Debug the traffic. Keep the secrets.</h1>
           <p className="text-lg">HAR Tool helps you find failed and slow requests in a browser capture, and hide tokens, cookies and personal data before you share it. Your file never leaves your browser.</p>
           <div className="flex flex-wrap gap-3">
-            <label className="btn primary">Open a HAR file<input type="file" accept=".har,.gz,.json" className="sr-only" onChange={e => { const f = e.target.files?.[0]; if (f) load(f) }} /></label>
+            <label className="btn primary">Open a HAR file<input type="file" className="sr-only" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) load(f) }} /></label>
             <button onClick={demo}>Try the demo</button>
           </div>
         </div>

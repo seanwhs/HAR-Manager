@@ -10,7 +10,7 @@ async function read(source: File | string) {
   return new Response(source.stream().pipeThrough(new DecompressionStream('gzip'))).text()
 }
 function summarize(e: Entry, i: number): Summary {
-  const status = e.response.status, ttfb = Math.max(0, e.timings?.wait ?? 0), time = Math.max(0, e.time ?? 0)
+  const status = e.response.status, ttfb = Math.max(0, e.timings?.wait ?? 0), time = Math.max(0, Number(e.time) || 0)
   const c = e.response.content, size = Math.max(0, c?.size ?? 0)
   const encoded = e.response.headers?.some(h => h.name.toLowerCase() === 'content-encoding')
   const flags: string[] = []
@@ -18,7 +18,11 @@ function summarize(e: Entry, i: number): Summary {
   if (ttfb > 1500) flags.push('TTFB critical'); else if (ttfb > 500) flags.push('TTFB slow')
   if (time > 1000) flags.push('slow')
   if (size > 102400 && !encoded && /text|json|javascript|css/.test(c?.mimeType ?? '')) flags.push('uncompressed')
-  return { i, method: e.request.method, status, url: redact(e.request.url), time, ttfb, size, flags }
+  const t = (k: string) => Math.max(0, Number(e.timings?.[k]) || 0)
+  // HAR counts ssl inside connect, so take it out to avoid showing it twice.
+  const phases = [t('blocked'), t('dns'), Math.max(0, t('connect') - t('ssl')), t('ssl'), t('send'), t('wait'), t('receive')]
+  const start = Date.parse(e.startedDateTime ?? '') || 0
+  return { start, phases, i, method: e.request.method, status, url: redact(e.request.url), time, ttfb, size, flags }
 }
 async function handle(m: Req) {
   if (m.type === 'load') {
