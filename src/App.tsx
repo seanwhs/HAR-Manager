@@ -82,11 +82,13 @@ export function App() {
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
   })
+  const [dragging, setDragging] = useState(false)
   useEffect(() => {
-    const over = (e: DragEvent) => e.preventDefault()
-    const drop = (e: DragEvent) => { e.preventDefault(); const f = e.dataTransfer?.files[0]; if (f) load(f) }
-    addEventListener('dragover', over); addEventListener('drop', drop)
-    return () => { removeEventListener('dragover', over); removeEventListener('drop', drop) }
+    const over = (e: DragEvent) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; setDragging(true) }
+    const leave = (e: DragEvent) => { if (!e.relatedTarget) setDragging(false) }
+    const drop = (e: DragEvent) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer?.files[0]; if (f) load(f); else setMsg('The browser received the drop but no file. Save the HAR to a folder first, then drag it from there, or use Open a HAR file.') }
+    addEventListener('dragover', over); addEventListener('drop', drop); addEventListener('dragleave', leave)
+    return () => { removeEventListener('dragover', over); removeEventListener('drop', drop); removeEventListener('dragleave', leave) }
   }, [])
   const download = async () => {
     const { json, count } = await call<{ json: string; count: number }>({ type: 'export', slim })
@@ -98,6 +100,7 @@ export function App() {
 
   return (
     <main className={`p-4 flex flex-col gap-3 ${page === 'inspect' ? 'h-screen' : 'min-h-screen'}`}>
+      {dragging && <div className="fixed inset-2 z-50 pointer-events-none grid place-items-center rounded-2xl border-2 border-dashed border-amber-300 bg-slate-950/90 text-2xl font-bold">Drop to open your HAR file</div>}
       <header className="flex flex-wrap gap-3 items-center border-b border-slate-800 pb-3">
         <a href="#/" className="mr-auto flex items-center gap-2 font-display text-xl font-extrabold"><span aria-hidden className="w-7 h-7 rounded-md bg-amber-300 flex flex-col justify-center gap-1 px-1.5"><i className="h-1 bg-[#101426] w-full" /><i className="h-1 bg-[#101426] w-2/3" /></span>HAR Tool</a>
         <a href="#/learn/1" className="hover:text-(--warn)">Tutorial</a>
